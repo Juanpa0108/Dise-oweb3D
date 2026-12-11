@@ -10,6 +10,7 @@ import CameraRig from './CameraRig';
 import { pillars } from '../data/pillars';
 import { getState, setState, useStore } from '../state/store';
 import { PALETTE } from '../theme';
+import { prefersReducedMotion } from '../lib/motion';
 
 let autoDowngraded = false;
 const handleDecline = () => {
@@ -35,7 +36,7 @@ export default function Experience() {
       <Lights quality={quality} />
       <CameraRig />
 
-      {high && (
+      {high && !prefersReducedMotion && (
         <Sparkles count={36} scale={[34, 7, 34]} position={[0, 3.5, 0]} size={2.4} speed={0.18} opacity={0.4} color="#fff1d6" noise={0.6} />
       )}
 

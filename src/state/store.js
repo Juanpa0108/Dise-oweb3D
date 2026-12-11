@@ -19,6 +19,7 @@ let state = {
   muted: false,
   paused: false,
   helpOpen: false,
+  textOpen: false,
   hasMoved: false,
 };
 

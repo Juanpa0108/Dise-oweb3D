@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PALETTE } from '../theme';
 import { exitIsland } from '../state/actions';
 import { world } from '../state/store';
+import { prefersReducedMotion } from '../lib/motion';
 
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
@@ -51,7 +52,7 @@ export default function Portal({ pillar, active }) {
   }, [pillar]);
 
   useFrame((_, dt) => {
-    if (materialRef.current) materialRef.current.uniforms.uTime.value += dt;
+    if (materialRef.current && !prefersReducedMotion) materialRef.current.uniforms.uTime.value += dt;
     if (!active || performance.now() < world.portalReadyAt) return;
     const p = world.playerPos;
     if (Math.hypot(p.x - center.x, p.z - center.z) < 0.85 && Math.abs(p.y - center.y) < 1.7) exitIsland();

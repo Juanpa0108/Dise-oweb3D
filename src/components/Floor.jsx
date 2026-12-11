@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { PALETTE } from '../theme';
+import { prefersReducedMotion } from '../lib/motion';
 
 export const ARENA_HALF = 20;
 const PLAZA_RADIUS = 14;
@@ -181,7 +182,7 @@ function Parapet() {
 function Armillary() {
   const rings = useRef([]);
   useFrame((state) => {
-    const t = state.clock.elapsedTime;
+    const t = prefersReducedMotion ? 4 : state.clock.elapsedTime;
     rings.current.forEach((ring, i) => {
       if (!ring) return;
       ring.rotation.x = Math.sin(t * 0.12 + i) * 0.9 + i * 0.6;

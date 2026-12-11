@@ -29,6 +29,9 @@ export const Quality = () => (
 export const Help = () => (
   <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6" /><path d="M12 17.2h.01" /></svg>
 );
+export const TextList = () => (
+  <svg {...base}><path d="M9 6.5h11M9 12h11M9 17.5h7" /><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" /></svg>
+);
 export const ArrowLeft = () => (
   <svg {...base}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
 );

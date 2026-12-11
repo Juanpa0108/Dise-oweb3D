@@ -13,6 +13,7 @@ const CONTROLS = [
   ['Esc', 'Volver a la plaza'],
   ['Arrastrar', 'Girar la cámara'],
   ['C · M · P', 'Cámara · Sonido · Pausa'],
+  ['T', 'Versión en texto'],
 ];
 
 function Intro() {
@@ -39,7 +40,7 @@ function Intro() {
           Seis piezas —proyectos, trayectoria y contacto— dispuestas alrededor de una plaza.
           Acércate a cada una para conocerla.
         </p>
-        <dl className="intro-keys">
+        <dl className="intro-keys only-keys">
           <div><dt>W A S D</dt><dd>moverse</dd></div>
           <div><dt>Espacio</dt><dd>saltar</dd></div>
           <div><dt>E</dt><dd>visitar</dd></div>
@@ -47,7 +48,7 @@ function Intro() {
         <button ref={buttonRef} className="btn-primary" onClick={begin} disabled={!ready || started}>
           {ready ? 'Comenzar recorrido' : 'Preparando la escena…'}
         </button>
-        <p className="intro-note">Incluye música ambiental · pulsa M para silenciar</p>
+        <p className="intro-note">Incluye música ambiental · <span className="only-keys">pulsa M para silenciar</span><span className="only-touch">puedes silenciarla arriba a la derecha</span></p>
       </div>
     </section>
   );
@@ -70,6 +71,7 @@ function Toolbar() {
   const cameraMode = useStore((s) => s.cameraMode);
   const quality = useStore((s) => s.quality);
   const helpOpen = useStore((s) => s.helpOpen);
+  const textOpen = useStore((s) => s.textOpen);
 
   return (
     <nav className="toolbar" aria-label="Ajustes de la experiencia">
@@ -89,6 +91,9 @@ function Toolbar() {
         onClick={() => setState({ quality: quality === 'high' ? 'low' : 'high' })}
       >
         <Icon.Quality />
+      </IconButton>
+      <IconButton label="Versión en texto (T)" pressed={textOpen} onClick={() => setState({ textOpen: !textOpen })}>
+        <Icon.TextList />
       </IconButton>
       <IconButton label="Controles (H)" pressed={helpOpen} onClick={() => setState({ helpOpen: !helpOpen })}>
         <Icon.Help />
@@ -125,7 +130,12 @@ function Prompt() {
       </button>
     );
   } else if (!hasMoved && !activeId) {
-    content = <p className="prompt">Usa <kbd>W A S D</kbd> para moverte y acércate a una pieza</p>;
+    content = (
+      <p className="prompt">
+        <span className="only-keys">Usa <kbd>W A S D</kbd> para moverte y acércate a una pieza</span>
+        <span className="only-touch">Usa las flechas para moverte y acércate a una pieza</span>
+      </p>
+    );
   }
 
   return <div className="prompt-wrap" aria-live="polite">{content}</div>;
@@ -205,8 +215,10 @@ function useShortcuts() {
         case 'KeyP': setState({ paused: !s.paused }); break;
         case 'KeyQ': setState({ quality: s.quality === 'high' ? 'low' : 'high' }); break;
         case 'KeyH': setState({ helpOpen: !s.helpOpen }); break;
+        case 'KeyT': setState({ textOpen: !s.textOpen }); break;
         case 'Escape':
           if (s.helpOpen) setState({ helpOpen: false });
+          else if (s.textOpen) setState({ textOpen: false });
           else if (s.activePillarId) exitIsland();
           break;
         case 'KeyE':

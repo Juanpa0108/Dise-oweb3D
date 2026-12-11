@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { getState, setState, world } from '../state/store';
 import { pillarById, PLAZA_SPAWN } from '../data/pillars';
 import { audio } from '../audio/engine';
+import { movement } from '../lib/inputState';
 
 const BALL_RADIUS = 0.5;
 const WALK_SPEED = 6.5;
@@ -102,7 +103,16 @@ export default function Player() {
     airTimeRef.current = grounded ? 0 : airTimeRef.current + dt;
 
     // 4) Movimiento relativo a la cámara, aplicado como impulsos (física real).
-    const keys = getKeys();
+    // Teclado + controles táctiles.
+    const k = getKeys();
+    const keys = {
+      forward: k.forward || movement.forward,
+      backward: k.backward || movement.backward,
+      left: k.left || movement.left,
+      right: k.right || movement.right,
+      jump: k.jump || movement.jump,
+      run: k.run,
+    };
     const inputZ = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
     const inputX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     const vel = body.linvel();
@@ -124,8 +134,8 @@ export default function Player() {
       if (!getState().hasMoved) setState({ hasMoved: true });
     } else if (grounded) {
       // Frenado suave para que la bola no patine eternamente.
-      const k = Math.min(1, BRAKE * dt) * mass;
-      body.applyImpulse({ x: -vel.x * k, y: 0, z: -vel.z * k }, true);
+      const brake = Math.min(1, BRAKE * dt) * mass;
+      body.applyImpulse({ x: -vel.x * brake, y: 0, z: -vel.z * brake }, true);
     }
 
     // 5) Salto con "coyote time" y sin repetición al mantener la tecla.

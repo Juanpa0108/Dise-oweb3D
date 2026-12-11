@@ -1,3 +1,7 @@
+// Fuente única de verdad: alimenta la escena 3D y la versión en texto (ProjectList).
+// TODO: reemplaza `repoUrl` por la URL real de cada proyecto y los datos de contacto.
+const DEFAULT_REPO = 'https://github.com/Juanpa0108/Dise-oweb3D';
+
 const PILLAR_DATA = [
   {
     id: 'robots',
@@ -13,7 +17,7 @@ const PILLAR_DATA = [
       'Visualización de vectores de fuerza y colisiones',
     ],
     linkLabel: 'Ver repositorio',
-    repoUrl: 'https://github.com',
+    repoUrl: DEFAULT_REPO,
   },
   {
     id: 'videojuego',
@@ -29,7 +33,7 @@ const PILLAR_DATA = [
       'Materiales PBR, sombras dinámicas y cielo procedural',
     ],
     linkLabel: 'Ver repositorio',
-    repoUrl: 'https://github.com',
+    repoUrl: DEFAULT_REPO,
   },
   {
     id: 'cv',
@@ -45,7 +49,7 @@ const PILLAR_DATA = [
       'Integración de APIs, autenticación y despliegue en la nube',
     ],
     linkLabel: 'Descargar PDF',
-    repoUrl: 'https://github.com',
+    repoUrl: DEFAULT_REPO,
   },
   {
     id: 'contacto',
@@ -77,7 +81,7 @@ const PILLAR_DATA = [
       'Backend y tooling: Node.js, PostgreSQL, Docker y Git',
     ],
     linkLabel: 'Ver perfiles',
-    repoUrl: 'https://github.com',
+    repoUrl: DEFAULT_REPO,
   },
   {
     id: 'sobre-mi',
@@ -93,7 +97,7 @@ const PILLAR_DATA = [
       'Siempre aprendiendo: shaders, WebGPU y accesibilidad',
     ],
     linkLabel: 'Ver más',
-    repoUrl: 'https://github.com',
+    repoUrl: DEFAULT_REPO,
   },
 ];
 

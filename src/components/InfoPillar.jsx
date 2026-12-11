@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PALETTE, SERIF } from '../theme';
 import { enterIsland } from '../state/actions';
 import { getState } from '../state/store';
+import { prefersReducedMotion } from '../lib/motion';
 
 function createPlaqueTexture(pillar) {
   const canvas = document.createElement('canvas');
@@ -56,9 +57,9 @@ export default function InfoPillar({ pillar }) {
     const near = getState().nearPillarId === pillar.id;
     const target = near || hovered ? 1 : 0;
     glow.current += (target - glow.current) * Math.min(1, dt * 4);
-    const t = state.clock.elapsedTime;
+    const t = prefersReducedMotion ? 0 : state.clock.elapsedTime;
     if (gemRef.current) {
-      gemRef.current.rotation.y += dt * (0.25 + glow.current * 0.5);
+      if (!prefersReducedMotion) gemRef.current.rotation.y += dt * (0.25 + glow.current * 0.5);
       gemRef.current.position.y = 2.55 + Math.sin(t * 0.8 + pillar.angle) * 0.08 + glow.current * 0.15;
       gemRef.current.material.emissiveIntensity = 0.08 + glow.current * 0.55;
     }
