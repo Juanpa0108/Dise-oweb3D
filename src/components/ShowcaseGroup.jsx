@@ -1,25 +1,34 @@
-import ProjectShowcase from './ProjectShowcase';
+import { useFrame } from '@react-three/fiber';
+import InfoPillar from './InfoPillar';
+import { pillars } from '../data/pillars';
+import { getState, setState, world } from '../state/store';
 
-export default function ShowcaseGroup() {
-    return (
-    <group position={1}>
-    <ProjectShowcase
-        position={[-4, 0, -2]}
-        title="Simulador de Robótica"
-        tag="Three.js"
-        description="Entorno de visualización de cinemática inversa con control de articulaciones."
-        repoUrl="[suspicious link removed]"
-      />
+const NEAR_DISTANCE = 3.6;
 
-      <ProjectShowcase
-        position={[4, 0, -2]}
-        title="Videojuego Web 3D"
-        tag="Rapier + R3F"
-        description="Juego de carreras y obstáculos con detección de colisiones e iluminación PBR."
-        repoUrl="[suspicious link removed]"
-      />
-      </group>
-    );
-
+/* Detecta el pilar más cercano: solo actualiza el estado cuando cambia. */
+function Proximity() {
+  useFrame(() => {
+    const { activePillarId, nearPillarId } = getState();
+    let nearest = null;
+    if (!activePillarId && world.playerPos.y < 4) {
+      let best = NEAR_DISTANCE;
+      for (const pillar of pillars) {
+        const d = Math.hypot(world.playerPos.x - pillar.position[0], world.playerPos.z - pillar.position[2]);
+        if (d < best) { best = d; nearest = pillar.id; }
+      }
+    }
+    if (nearest !== nearPillarId) setState({ nearPillarId: nearest });
+  });
+  return null;
 }
 
+export default function ShowcaseGroup() {
+  return (
+    <group>
+      {pillars.map((pillar) => (
+        <InfoPillar key={pillar.id} pillar={pillar} />
+      ))}
+      <Proximity />
+    </group>
+  );
+}

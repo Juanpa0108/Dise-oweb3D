@@ -1,134 +1,162 @@
-import { useRef, useEffect } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { RigidBody } from '@react-three/rapier';
+import { useKeyboardControls } from '@react-three/drei';
+import { BallCollider, RigidBody, useRapier } from '@react-three/rapier';
 import * as THREE from 'three';
+import { getState, setState, world } from '../state/store';
+import { pillarById, PLAZA_SPAWN } from '../data/pillars';
+import { audio } from '../audio/engine';
 
-const ARENA_LIMIT = 18.4;
-const BALL_RADIUS = 0.55;
-const MAX_SPEED = 8;
-const ACCEL = 28;
-const FOLLOW_OFFSET = new THREE.Vector3(0, 5.2, 10);
-const followTarget = new THREE.Vector3();
-const lookTarget = new THREE.Vector3();
+const BALL_RADIUS = 0.5;
+const WALK_SPEED = 6.5;
+const RUN_SPEED = 10;
+const GROUND_ACCEL = 26;
+const AIR_ACCEL = 9;
+const BRAKE = 2.4;
+const JUMP_SPEED = 6.8;
+const COYOTE_TIME = 0.12;
 
-export default function Player({ position = [0, 1.5, 4], cameraMode = 'free' }) {
+const forward = new THREE.Vector3();
+const right = new THREE.Vector3();
+const move = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+function createBallTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#efe5d6';
+  ctx.fillRect(0, 0, 512, 256);
+  // Bandas finas: dejan ver claramente que la bola rueda.
+  ctx.fillStyle = '#b8765c';
+  ctx.fillRect(0, 118, 512, 20);
+  ctx.fillStyle = '#3a2f26';
+  ctx.fillRect(0, 112, 512, 3);
+  ctx.fillRect(0, 141, 512, 3);
+  for (let i = 0; i < 4; i += 1) {
+    ctx.fillStyle = '#3a2f26';
+    ctx.fillRect(i * 128 + 62, 0, 4, 256);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function safeSpawn() {
+  const id = getState().activePillarId;
+  return id ? pillarById[id].islandSpawn : PLAZA_SPAWN;
+}
+
+export default function Player() {
   const bodyRef = useRef();
-  const keys = useRef({ forward: false, backward: false, left: false, right: false });
+  const meshRef = useRef();
+  const airTimeRef = useRef(0);
+  const jumpHeldRef = useRef(false);
+  const { rapier, world: physicsWorld } = useRapier();
+  const [, getKeys] = useKeyboardControls();
+  const texture = useMemo(() => createBallTexture(), []);
+  const rayRef = useRef(null);
 
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'w' || e.key === 'ArrowUp') keys.current.forward = true;
-      if (e.key === 's' || e.key === 'ArrowDown') keys.current.backward = true;
-      if (e.key === 'a' || e.key === 'ArrowLeft') keys.current.left = true;
-      if (e.key === 'd' || e.key === 'ArrowRight') keys.current.right = true;
-    };
-
-    const handleKeyUp = (e) => {
-      if (e.key === 'w' || e.key === 'ArrowUp') keys.current.forward = false;
-      if (e.key === 's' || e.key === 'ArrowDown') keys.current.backward = false;
-      if (e.key === 'a' || e.key === 'ArrowLeft') keys.current.left = false;
-      if (e.key === 'd' || e.key === 'ArrowRight') keys.current.right = false;
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-    };
-  }, []);
+  // La física (WASM) ya cargó: la pantalla de inicio puede habilitar el botón.
+  useEffect(() => { setState({ ready: true }); }, []);
 
   useFrame((state, delta) => {
-    if (!bodyRef.current) return;
+    const body = bodyRef.current;
+    if (!body) return;
+    const dt = Math.min(delta, 1 / 30);
 
-    const currentVel = bodyRef.current.linvel();
-    let ax = 0;
-    let az = 0;
-
-    if (keys.current.forward) az -= 1;
-    if (keys.current.backward) az += 1;
-    if (keys.current.left) ax -= 1;
-    if (keys.current.right) ax += 1;
-
-    let vx = currentVel.x;
-    let vz = currentVel.z;
-
-    if (ax !== 0 || az !== 0) {
-      const len = Math.hypot(ax, az);
-      ax /= len;
-      az /= len;
-      vx += ax * ACCEL * delta;
-      vz += az * ACCEL * delta;
-      const hSpeed = Math.hypot(vx, vz);
-      if (hSpeed > MAX_SPEED) {
-        const scale = MAX_SPEED / hSpeed;
-        vx *= scale;
-        vz *= scale;
-      }
-      bodyRef.current.setLinvel({ x: vx, y: currentVel.y, z: vz }, true);
-      bodyRef.current.wakeUp();
+    // 1) Teletransporte pendiente (portal / pilar): se aplica aquí, dentro del
+    //    bucle de física, con velocidades a cero. Nunca se pierde el cuerpo.
+    if (world.teleport) {
+      const t = world.teleport;
+      body.setTranslation({ x: t.x, y: t.y, z: t.z }, true);
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      world.playerPos.set(t.x, t.y, t.z);
+      world.cameraYaw = t.yaw ?? 0;
+      world.snapCamera = true;
+      world.teleport = null;
+      return;
     }
 
-    const ballPos = bodyRef.current.translation();
-    const clampedX = THREE.MathUtils.clamp(ballPos.x, -ARENA_LIMIT, ARENA_LIMIT);
-    const clampedZ = THREE.MathUtils.clamp(ballPos.z, -ARENA_LIMIT, ARENA_LIMIT);
-    const clampedY = Math.max(ballPos.y, BALL_RADIUS);
+    const pos = body.translation();
 
-    if (clampedX !== ballPos.x || clampedZ !== ballPos.z || clampedY !== ballPos.y) {
-      bodyRef.current.setTranslation({ x: clampedX, y: clampedY, z: clampedZ }, true);
-      bodyRef.current.setLinvel(
-        {
-          x: clampedX !== ballPos.x ? 0 : vx,
-          y: clampedY !== ballPos.y ? Math.max(currentVel.y, 0) : currentVel.y,
-          z: clampedZ !== ballPos.z ? 0 : vz,
-        },
-        true
-      );
+    // 2) Red de seguridad: si algo sale mal (caída, NaN), vuelve a un punto seguro.
+    if (pos.y < -25 || Number.isNaN(pos.x) || Number.isNaN(pos.y)) {
+      world.teleport = { ...safeSpawn(), yaw: world.cameraYaw ?? 0 };
+      return;
     }
 
-    if (cameraMode === 'follow') {
-      followTarget.set(
-        clampedX + FOLLOW_OFFSET.x,
-        Math.max(clampedY + FOLLOW_OFFSET.y, 3),
-        clampedZ + FOLLOW_OFFSET.z
-      );
+    if (getState().paused) return;
 
-      const catchUp = Math.min(1, 12 * delta);
-      state.camera.position.lerp(followTarget, catchUp);
+    // 3) Suelo: rayo hacia abajo que ignora la propia bola.
+    rayRef.current ??= new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    const ray = rayRef.current;
+    ray.origin.x = pos.x;
+    ray.origin.y = pos.y;
+    ray.origin.z = pos.z;
+    const hit = physicsWorld.castRay(ray, BALL_RADIUS + 0.14, true, undefined, undefined, undefined, body);
+    const grounded = hit !== null;
+    airTimeRef.current = grounded ? 0 : airTimeRef.current + dt;
 
-      if (state.camera.position.z < clampedZ + 4) {
-        state.camera.position.z = clampedZ + 4;
+    // 4) Movimiento relativo a la cámara, aplicado como impulsos (física real).
+    const keys = getKeys();
+    const inputZ = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
+    const inputX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const vel = body.linvel();
+    const mass = body.mass();
+
+    if (inputX !== 0 || inputZ !== 0) {
+      state.camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+      right.crossVectors(forward, UP).normalize();
+      move.copy(forward).multiplyScalar(inputZ).addScaledVector(right, inputX).normalize();
+
+      const maxSpeed = keys.run ? RUN_SPEED : WALK_SPEED;
+      const along = vel.x * move.x + vel.z * move.z;
+      if (along < maxSpeed) {
+        const accel = (grounded ? GROUND_ACCEL : AIR_ACCEL) * mass * dt;
+        body.applyImpulse({ x: move.x * accel, y: 0, z: move.z * accel }, true);
       }
-      if (state.camera.position.y < 2.2) {
-        state.camera.position.y = 2.2;
-      }
-
-      lookTarget.set(clampedX, clampedY + 0.7, clampedZ);
-      state.camera.lookAt(lookTarget);
+      if (!getState().hasMoved) setState({ hasMoved: true });
+    } else if (grounded) {
+      // Frenado suave para que la bola no patine eternamente.
+      const k = Math.min(1, BRAKE * dt) * mass;
+      body.applyImpulse({ x: -vel.x * k, y: 0, z: -vel.z * k }, true);
     }
+
+    // 5) Salto con "coyote time" y sin repetición al mantener la tecla.
+    if (keys.jump && !jumpHeldRef.current && airTimeRef.current < COYOTE_TIME) {
+      const dv = JUMP_SPEED - Math.max(0, vel.y);
+      body.applyImpulse({ x: 0, y: dv * mass, z: 0 }, true);
+      airTimeRef.current = COYOTE_TIME;
+      audio.jump();
+    }
+    jumpHeldRef.current = keys.jump;
+
+    // 6) Posición visual (interpolada por Rapier) para cámara, portal y proximidad.
+    const group = meshRef.current?.parent;
+    if (group) world.playerPos.copy(group.position);
   });
 
   return (
     <RigidBody
       ref={bodyRef}
-      colliders="ball"
-      position={position}
-      restitution={0.35}
-      friction={0.4}
-      linearDamping={1.2}
-      angularDamping={0.4}
+      name="player"
+      colliders={false}
+      position={[PLAZA_SPAWN.x, PLAZA_SPAWN.y, PLAZA_SPAWN.z]}
+      linearDamping={0.15}
+      angularDamping={0.9}
       canSleep={false}
       ccd
     >
-      <mesh castShadow receiveShadow>
-        <sphereGeometry args={[BALL_RADIUS, 32, 16]} />
-        <meshStandardMaterial
-          color="#facc15"
-          roughness={0.2}
-          metalness={0.3}
-          emissive="#eab308"
-          emissiveIntensity={0.3}
-        />
+      <BallCollider args={[BALL_RADIUS]} friction={1.1} restitution={0.25} density={1.2} />
+      <mesh ref={meshRef} castShadow>
+        <sphereGeometry args={[BALL_RADIUS, 40, 28]} />
+        <meshStandardMaterial map={texture} roughness={0.42} metalness={0.05} />
       </mesh>
     </RigidBody>
   );

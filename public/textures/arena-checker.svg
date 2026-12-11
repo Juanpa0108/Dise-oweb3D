@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="checker" width="128" height="128" patternUnits="userSpaceOnUse">
+      <rect width="128" height="128" fill="#fff7ed"/>
+      <rect width="64" height="64" fill="#dc2626"/>
+      <rect x="64" y="64" width="64" height="64" fill="#dc2626"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="url(#checker)"/>
+  <g opacity="0.18" stroke="#7f1d1d" stroke-width="2">
+    <path d="M64 0V512M192 0V512M320 0V512M448 0V512M0 64H512M0 192H512M0 320H512M0 448H512"/>
+  </g>
+  <g opacity="0.08" fill="#ffffff">
+    <circle cx="32" cy="32" r="6"/><circle cx="160" cy="160" r="6"/>
+    <circle cx="288" cy="288" r="6"/><circle cx="416" cy="416" r="6"/>
+  </g>
+</svg>

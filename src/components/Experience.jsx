@@ -1,94 +1,54 @@
-import { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { OrbitControls, Sky, BakeShadows } from '@react-three/drei';
-import { CuboidCollider, Physics, RigidBody } from '@react-three/rapier';
+import { PerformanceMonitor, Sparkles } from '@react-three/drei';
+import { Physics } from '@react-three/rapier';
 import Lights from './Lights';
 import Floor from './Floor';
 import ShowcaseGroup from './ShowcaseGroup';
+import Island from './Island';
 import Player from './Player';
+import WorldSky from './WorldSky';
+import CameraRig from './CameraRig';
+import { pillars } from '../data/pillars';
+import { getState, setState, useStore } from '../state/store';
+import { PALETTE } from '../theme';
 
-const MIN_CAMERA_Y = 2.2;
-const MIN_TARGET_Y = 0.8;
+let autoDowngraded = false;
+const handleDecline = () => {
+  // Solo una vez y con la experiencia ya iniciada (la carga inicial no cuenta).
+  if (autoDowngraded || !getState().started) return;
+  autoDowngraded = true;
+  setState({ quality: 'low' });
+};
 
-function CameraBounds({ cameraMode, controlsRef }) {
-  useFrame(({ camera }) => {
-    if (camera.position.y < MIN_CAMERA_Y) {
-      camera.position.y = MIN_CAMERA_Y;
-    }
-
-    if (cameraMode === 'free' && controlsRef.current) {
-      const target = controlsRef.current.target;
-      if (target.y < MIN_TARGET_Y) target.y = MIN_TARGET_Y;
-    }
-  }, 1);
-
-  return null;
-}
-
-function BoundaryWalls() {
-  const height = 8;
-  const thickness = 1;
-  const half = 20;
-  const y = height / 2;
+export default function Experience() {
+  const quality = useStore((s) => s.quality);
+  const paused = useStore((s) => s.paused);
+  const activeId = useStore((s) => s.activePillarId);
+  const high = quality === 'high';
 
   return (
     <>
-      <RigidBody type="fixed" colliders={false} restitution={0.4} friction={0.2}>
-        <CuboidCollider args={[half + thickness, y, thickness / 2]} position={[0, y, -half]} />
-      </RigidBody>
-      <RigidBody type="fixed" colliders={false} restitution={0.4} friction={0.2}>
-        <CuboidCollider args={[half + thickness, y, thickness / 2]} position={[0, y, half]} />
-      </RigidBody>
-      <RigidBody type="fixed" colliders={false} restitution={0.4} friction={0.2}>
-        <CuboidCollider args={[thickness / 2, y, half]} position={[-half, y, 0]} />
-      </RigidBody>
-      <RigidBody type="fixed" colliders={false} restitution={0.4} friction={0.2}>
-        <CuboidCollider args={[thickness / 2, y, half]} position={[half, y, 0]} />
-      </RigidBody>
-    </>
-  );
-}
+      {/* Si el equipo no mantiene la tasa de cuadros, baja la calidad sola. */}
+      <PerformanceMonitor onDecline={handleDecline} />
 
-export default function Experience({ cameraMode }) {
-  const controlsRef = useRef();
+      <WorldSky quality={quality} />
+      <fog attach="fog" args={[PALETTE.fog, 30, high ? 175 : 125]} />
+      <Lights quality={quality} />
+      <CameraRig />
 
-  return (
-    <>
-      {cameraMode === 'free' && (
-        <OrbitControls
-          ref={controlsRef}
-          makeDefault
-          enableDamping
-          dampingFactor={0.05}
-          target={[0, 1.2, 0]}
-          minPolarAngle={0.18}
-          maxPolarAngle={Math.PI / 2 - 0.18}
-          minDistance={3}
-          maxDistance={30}
-        />
+      {high && (
+        <Sparkles count={36} scale={[34, 7, 34]} position={[0, 3.5, 0]} size={2.4} speed={0.18} opacity={0.4} color="#fff1d6" noise={0.6} />
       )}
 
-      <CameraBounds cameraMode={cameraMode} controlsRef={controlsRef} />
-
-      <Sky
-        distance={450000}
-        sunPosition={[100, 30, 100]}
-        turbidity={3}
-        rayleigh={2}
-        inclination={0.45}
-        azimuth={0.25}
-      />
-
-      <Lights />
-
-      <Physics gravity={[0, -9.81, 0]}>
-        <Floor />
-        <BoundaryWalls />
+      {/* La física corre antes que el resto de useFrame: la cámara lee siempre
+          la posición ya actualizada de la bola (sin tirones). */}
+      <Physics gravity={[0, -16, 0]} paused={paused} updatePriority={-50}>
+        <Floor quality={quality} />
         <ShowcaseGroup />
-        <Player position={[0, 1.5, 6]} cameraMode={cameraMode} />
+        {pillars.map((pillar) => (
+          <Island key={pillar.id} pillar={pillar} active={activeId === pillar.id} detailed={high || activeId === pillar.id} />
+        ))}
+        <Player />
       </Physics>
-
-      <BakeShadows />
     </>
   );
 }
