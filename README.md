@@ -93,27 +93,3 @@ src/
 Nota: `eslint-plugin-jsx-a11y` aún no admite ESLint 10, así que las reglas de
 accesibilidad se validan con Lighthouse y revisión manual. Cuando el plugin
 publique compatibilidad con ESLint 10, conviene añadirlo a `eslint.config.js`.
-
-## Despliegue en Vercel
-
-1. Instala Git si aún no lo tienes: `winget install --id Git.Git -e`.
-2. Sube el proyecto al repositorio `Juanpa0108/Dise-oweb3D`.
-3. En <https://vercel.com/new> importa el repositorio y configura:
-   - **Framework Preset:** Vite
-   - **Build Command:** `npm run build`
-   - **Output Directory:** `dist`
-   - **Root Directory:** `portafolio-web3d` (solo si el repo tiene el proyecto
-     dentro de esa carpeta; si `package.json` está en la raíz, déjalo vacío)
-   - **Node.js Version:** 22.x
-4. Cada push a la rama conectada publica automáticamente; las demás ramas
-   generan *preview deployments*.
-
-No se necesitan variables de entorno ni reglas de reescritura (es una sola ruta).
-
-### Alternativa sin Git
-
-```bash
-npm run build
-```
-
-y arrastra la carpeta `dist` a <https://app.netlify.com/drop>.
